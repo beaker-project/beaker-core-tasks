@@ -1,0 +1,57 @@
+name: Release task
+
+on:
+  push:
+    tags:
+      - 'distribution-*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:44
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build tools
+        run: >
+          dnf -y install --setopt=install_weak_deps=False
+          rpm-build make python3 python3-six python3-pyOpenSSL
+          git-core gh which diffutils
+      - uses: actions/checkout@v4
+        with:
+          repository: beaker-project/rhts
+          ref: 0b76326890bac4e5721ec2d1df5251c620d9b437
+          path: rhts
+      - uses: actions/checkout@v4
+        with:
+          path: tasks
+          fetch-depth: 0
+      - name: Install rhts
+        run: |
+          make -C rhts/lib install
+          make -C rhts/bin install
+          site=$(RPM_BUILD_ROOT=/ python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          cp -r rhts/python-modules/rhts "$site/"
+      - name: Build RPM
+        working-directory: tasks
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git fetch --tags --force
+          for makefile in $(git ls-files '*Makefile'); do
+            dir=$(dirname "$makefile")
+            tag=$(make -s -C "$dir" --eval 'current-tag:;@rhts-mk-get-current-tag' current-tag)
+            if [ "$tag" = "$GITHUB_REF_NAME" ]; then
+              make -C "$dir" package
+              mv "$dir"/*.rpm .
+            fi
+          done
+          ls *.rpm
+      - name: Publish RPM
+        working-directory: tasks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" *.rpm --verify-tag --title "$GITHUB_REF_NAME" --notes ""
