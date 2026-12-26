@@ -5,12 +5,14 @@ on:
     tags:
       - 'distribution-*'
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     container: registry.fedoraproject.org/fedora:44
     defaults:
       run:
@@ -20,16 +22,18 @@ jobs:
         run: >
           dnf -y install --setopt=install_weak_deps=False
           rpm-build make python3 python3-six python3-pyOpenSSL
-          git-core gh which diffutils
-      - uses: actions/checkout@v4
+          git-core which diffutils
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: beaker-project/rhts
           ref: 0b76326890bac4e5721ec2d1df5251c620d9b437
           path: rhts
-      - uses: actions/checkout@v4
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: tasks
           fetch-depth: 0
+          persist-credentials: false
       - name: Install rhts
         run: |
           make -C rhts/lib install
@@ -49,9 +53,25 @@ jobs:
               mv "$dir"/*.rpm .
             fi
           done
-          ls *.rpm
+          ls ./*.rpm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rpm
+          path: tasks/*.rpm
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rpm
       - name: Publish RPM
-        working-directory: tasks
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" *.rpm --verify-tag --title "$GITHUB_REF_NAME" --notes ""
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" ./*.rpm --verify-tag --title "$GITHUB_REF_NAME" --notes ""
