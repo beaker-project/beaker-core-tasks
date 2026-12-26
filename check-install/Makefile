@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0+
 
 export TEST=/distribution/check-install
+export RHTS_RPM_NAME=beaker-core-tasks-distribution-check-install
 export TESTVERSION=1.0
 
 include /usr/share/rhts/lib/rhts-make.include

@@ -1,4 +1,5 @@
 
+export RHTS_RPM_NAME=beaker-core-tasks-distribution-rebuild
 export TESTVERSION=1.0
 export TEST=/distribution/rebuild
 
