@@ -8,6 +8,7 @@ PACKAGE_NAME=virt
 RELATIVE_PATH=image-install
 
 # Version of the Test. Used with make tag.
+export RHTS_RPM_NAME=beaker-core-tasks-distribution-virt-image-install
 export TESTVERSION=1.0
 
 # The compiled namespace of the test.
